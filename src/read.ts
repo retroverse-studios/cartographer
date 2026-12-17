@@ -640,13 +640,17 @@ ${truncated}`;
 
   const anthropicKey = process.env.ANTHROPIC_API_KEY;
   const openaiKey = process.env.OPENAI_API_KEY;
-  const customUrl = opts.llmUrl ?? process.env.CARTOGRAPHER_LLM_URL ?? process.env.OPENAI_BASE_URL;
+  const chosenUrl = opts.llmUrl ?? process.env.CARTOGRAPHER_LLM_URL;
+  const customUrl = chosenUrl ?? process.env.OPENAI_BASE_URL;
 
   if (customUrl || openaiKey) {
     const base = (customUrl ?? 'https://api.openai.com/v1').replace(/\/+$/, '');
+    // OPENAI_API_KEY only goes to OpenAI, or to the OPENAI_BASE_URL set beside
+    // it. Any other server gets CARTOGRAPHER_LLM_KEY, or no key at all.
+    const key = chosenUrl && new URL(base).origin !== 'https://api.openai.com' ? process.env.CARTOGRAPHER_LLM_KEY : openaiKey;
     const model = opts.llmModel ?? process.env.CARTOGRAPHER_LLM_MODEL ?? 'gpt-4o-mini';
     const headers: Record<string, string> = { 'content-type': 'application/json' };
-    if (openaiKey) headers.Authorization = `Bearer ${openaiKey}`;
+    if (key) headers.Authorization = `Bearer ${key}`;
     const resp = await fetch(`${base}/chat/completions`, {
       method: 'POST',
       headers,

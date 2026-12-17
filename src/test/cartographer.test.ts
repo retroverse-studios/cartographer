@@ -13,7 +13,7 @@ import { measureTraces } from '../measure.js';
 import { playRom } from '../play.js';
 import { encodePng } from '../png.js';
 import { probeRom } from '../probe.js';
-import { formatHeyStellaToml, parseManualMarkdown, readManualIntoDescription, readManualWithStats, reconcileManualFindings } from '../read.js';
+import { extractManualWithLlm, formatHeyStellaToml, parseManualMarkdown, readManualIntoDescription, readManualWithStats, reconcileManualFindings } from '../read.js';
 import { DEFAULT_VARIATION, INPUT_BITS } from '../types.js';
 import { buildGopherBlocks, parseGopherRun, verifyTrace } from '../verify.js';
 
@@ -401,6 +401,40 @@ Collect all the stars before time runs out.
       assert.ok((description.manual?.notes ?? []).some((n) => n.includes('OCR spans detected: 4')));
     } finally {
       fs.unlinkSync(tmpJson);
+    }
+  });
+
+  it('sends OPENAI_API_KEY only to OpenAI or OPENAI_BASE_URL, never to another --llm-url server', async () => {
+    const names = ['OPENAI_API_KEY', 'OPENAI_BASE_URL', 'ANTHROPIC_API_KEY', 'CARTOGRAPHER_LLM_URL', 'CARTOGRAPHER_LLM_KEY'];
+    const before = names.map((n) => process.env[n]);
+    const origFetch = globalThis.fetch;
+    let sent: string | null = null;
+    globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit): Promise<Response> => {
+      sent = new Headers(init?.headers).get('authorization');
+      return new Response(JSON.stringify({ choices: [{ message: { content: '{}' } }] }), { status: 200 });
+    }) as typeof fetch;
+    const keySent = async (env: Record<string, string>, llmUrl?: string): Promise<string | null> => {
+      for (const n of names) delete process.env[n];
+      Object.assign(process.env, { OPENAI_API_KEY: 'openai-key' }, env);
+      sent = null;
+      await extractManualWithLlm('# GAME', { llmUrl });
+      return sent;
+    };
+    try {
+      assert.equal(await keySent({}), 'Bearer openai-key');
+      assert.equal(await keySent({}, 'https://api.openai.com/v1'), 'Bearer openai-key');
+      assert.equal(await keySent({ OPENAI_BASE_URL: 'https://proxy.example.test/v1' }), 'Bearer openai-key');
+      assert.equal(await keySent({}, 'http://localhost:11434/v1'), null);
+      assert.equal(await keySent({}, 'https://api.openai.com.example.test/v1'), null);
+      assert.equal(await keySent({}, 'http://api.openai.com/v1'), null, 'not over plain http');
+      assert.equal(await keySent({ CARTOGRAPHER_LLM_URL: 'https://other.example.test/v1' }), null);
+      assert.equal(await keySent({ CARTOGRAPHER_LLM_KEY: 'other-key' }, 'https://other.example.test/v1'), 'Bearer other-key');
+    } finally {
+      globalThis.fetch = origFetch;
+      names.forEach((n, i) => {
+        if (before[i] === undefined) delete process.env[n];
+        else process.env[n] = before[i];
+      });
     }
   });
 
