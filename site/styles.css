@@ -1,0 +1,95 @@
+/* Cartographer. No outside fonts or scripts. Colours and type follow the
+   RetroVerse 2600 page; orange and green are the two shapes in the game. */
+:root {
+  color-scheme: dark;
+  --bg: #0b0b0e; --alt: #121218; --surface: #18181f; --line: #2b2b36;
+  --text: #ecebe4; --muted: #a9a8b2;
+  --yellow: #fcfc54; --blue: #75b5ef; --stella: #e8925a; --alex: #80e880; --wall: #c0c0c0;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  --display: "Avenir Next Condensed", "Futura Condensed ExtraBold", "Arial Narrow", "Roboto Condensed", Impact, sans-serif;
+}
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+a { color: var(--blue); }
+a:hover { color: var(--yellow); }
+:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+code, pre { font-family: var(--mono); font-size: 0.88em; }
+code { overflow-wrap: anywhere; }
+pre { margin: 0; padding: 18px 20px; background: #000; border: 1px solid var(--line); border-radius: 6px; overflow-x: auto; line-height: 1.7; }
+h1, h2 { font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: 0.02em; line-height: 1.04; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(40px, 5.2vw, 66px); }
+h2 { font-size: clamp(32px, 4vw, 46px); margin-bottom: 16px; }
+h3 { font-size: 19px; margin: 0 0 4px; }
+p { margin: 0 0 16px; max-width: 64ch; }
+.muted { color: var(--muted); }
+
+.stripe { height: 6px; background: linear-gradient(90deg, var(--yellow) 0 25%, #f0a040 25% 50%, #6ccf6c 50% 75%, var(--blue) 75%); }
+nav { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); }
+nav .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 20px; min-height: 56px; padding-block: 8px; }
+nav a { color: var(--muted); text-decoration: none; font-size: 15px; padding: 6px 0; }
+nav .brand { color: var(--yellow); font: 700 18px var(--mono); }
+.links { display: flex; flex-wrap: wrap; gap: 0 20px; }
+
+.btn { display: inline-block; background: var(--yellow); color: #111; font-weight: 700; text-decoration: none; padding: 10px 18px; border-radius: 6px; }
+.btn:hover { background: var(--text); color: #111; }
+.btn.quiet { background: var(--surface); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+.btn.quiet:hover { color: var(--yellow); }
+.row { display: flex; flex-wrap: wrap; gap: 12px; }
+
+.hero .wrap { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; align-items: center; padding-block: 56px 64px; }
+.hero h1 { margin-bottom: 20px; }
+.hero .lead { font-size: 19px; max-width: 44ch; margin-bottom: 26px; }
+
+.map { margin: 0; }
+.screen { position: relative; background: #000; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; aspect-ratio: 8 / 5; }
+.screen img, .screen svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.screen img { image-rendering: pixelated; }
+.trail { fill: none; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; opacity: 0.95; }
+.trail.s { stroke: var(--stella); } .trail.a { stroke: var(--alex); }
+.shape.s { fill: #d5824a; } .shape.a { fill: #80e880; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+.controls button { font: 700 15px var(--mono); min-width: 40px; height: 44px; padding: 0 8px; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.controls button:hover { border-color: var(--yellow); }
+.controls button[aria-pressed=true] { background: var(--wall); border-color: var(--wall); color: #111; }
+.controls #play { background: var(--yellow); border-color: var(--yellow); color: #111; min-width: 84px; }
+.picks { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 5px; flex: 1 1 340px; }
+.picks button { min-width: 0; padding: 0; }
+figcaption { margin-top: 12px; color: var(--muted); font-size: 15px; line-height: 1.5; }
+figcaption b { color: var(--text); }
+.key-s { color: var(--stella); } .key-a { color: var(--alex); }
+
+section { padding: 68px 0; }
+.alt { background: var(--alt); border-block: 1px solid var(--line); }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: start; }
+#start > .split { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+
+.tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px; margin: 28px 0 0; }
+.tools div { padding: 16px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 16px; }
+.tools dt { font: 700 17px/1.6 var(--mono); color: var(--yellow); }
+.tools dd { margin: 0; }
+
+.checks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin-top: 32px; }
+.checks b.n { display: block; font: 800 clamp(36px, 3.9vw, 48px)/1 var(--display); white-space: nowrap; margin-bottom: 10px; }
+.checks p { margin: 0; }
+
+.limits { margin: 0; padding-left: 20px; max-width: 64ch; }
+.limits li { margin-bottom: 10px; }
+
+footer { border-top: 1px solid var(--line); padding: 36px 0 48px; color: var(--muted); font-size: 15px; }
+footer p { margin-bottom: 8px; max-width: 80ch; }
+
+@media (max-width: 860px) {
+  .hero .wrap { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-block: 40px 48px; }
+  .split, #start > .split, .tools, .checks { grid-template-columns: minmax(0, 1fr); }
+  .split { gap: 28px; }
+  section { padding: 52px 0; }
+}
+@media (max-width: 520px) {
+  .wrap { padding-inline: 16px; }
+  .picks { grid-template-columns: repeat(5, minmax(0, 1fr)); flex-basis: 100%; }
+  .controls #play { width: 100%; }
+  .tools div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

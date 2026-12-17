@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cartographer: a tool that plays and maps Atari 2600 games</title>
+  <meta name="description" content="A free command line tool that plays an Atari 2600 cartridge by itself, searches for a way through, and checks the result in a second emulator.">
+  <meta property="og:title" content="Cartographer: a tool that plays and maps Atari 2600 games">
+  <meta property="og:description" content="Give it a cartridge file. It finds the controls, searches for a way through, and checks the result in a second emulator.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://cartographer.retroverse.studio/">
+  <meta property="og:image" content="https://cartographer.retroverse.studio/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://cartographer.retroverse.studio/">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="stripe" aria-hidden="true"></div>
+<nav aria-label="Main"><div class="wrap">
+  <a class="brand" href="#top">Cartographer</a>
+  <div class="links">
+    <a href="#tools">What it does</a>
+    <a href="#checks">How it is checked</a>
+    <a href="#start">Get started</a>
+    <a href="recorder/">Recorder</a>
+    <a href="https://github.com/retroverse-studios/cartographer">GitHub</a>
+  </div>
+</div></nav>
+
+<main id="top">
+<header class="hero"><div class="wrap">
+  <div>
+    <h1>It plays the game and finds a way through</h1>
+    <p class="lead">Cartographer is a free command line tool for Atari 2600 games. Give it a cartridge file and it works out the controls, searches for a way through, and writes down what happened on every frame.</p>
+    <p class="row">
+      <a class="btn" href="#start">Get started</a>
+      <a class="btn quiet" href="https://github.com/retroverse-studios/cartographer">Source on GitHub</a>
+    </p>
+  </div>
+  <figure class="map">
+    <div class="screen">
+      <img id="room" src="rooms/10.png" width="640" height="400" alt="Room 10 of Stella Was Alone, as the cartridge draws it">
+      <svg id="over" viewBox="0 0 320 200" aria-hidden="true"></svg>
+    </div>
+    <div class="controls" id="controls" hidden>
+      <button type="button" id="play">Play</button>
+      <div class="picks" id="picks" role="group" aria-label="Choose a room"></div>
+    </div>
+    <figcaption><span id="note"><b>Room 10.</b></span> A route it found through <a href="https://stellasevolution.retroverse.studio/alone/">Stella Was Alone</a>. <b class="key-s">Stella</b> is tall and jumps high. <b class="key-a">Alex</b> is flat and fits low gaps. Each has to reach a light of their own colour.</figcaption>
+  </figure>
+</div></header>
+
+<section id="tools" class="alt"><div class="wrap">
+  <h2>What it does</h2>
+  <p class="muted">Eight small commands. They pass plain JSON files to each other, so you can use one and ignore the rest. Only the joystick is supported so far.</p>
+  <dl class="tools">
+    <div><dt>probe</dt><dd>Finds the controls, switches and game variations a cartridge responds to.</dd></div>
+    <div><dt>read</dt><dd>Reads the manual and compares it with what <code>probe</code> found.</dd></div>
+    <div><dt>play</dt><dd>Plays the game with no screen: idle, at random, from a recording, or searching for a goal you set.</dd></div>
+    <div><dt>verify</dt><dd>Plays the same inputs in a second emulator and compares memory at every step.</dd></div>
+    <div><dt>measure</dt><dd>Reports flicker, contrast, restart time, and frames that run long or short.</dd></div>
+    <div><dt>kernel</dt><dd>Works out how the game draws its screen, line by line.</dd></div>
+    <div><dt>batch</dt><dd>Runs the others over a folder of cartridges and writes one report.</dd></div>
+    <div><dt>doctor</dt><dd>Says which optional helper programs it found on your computer.</dd></div>
+  </dl>
+</div></section>
+
+<section id="checks"><div class="wrap">
+  <h2>How the ten-room run was checked</h2>
+  <p class="muted">The search finished all ten rooms of Stella Was Alone in one run from the title screen. The run was then checked in two other ways.</p>
+  <div class="checks">
+    <p><b class="n">6,271 frames</b>One run, a little under two minutes of play. Every frame is 262 lines long, as an NTSC television expects.</p>
+    <p><b class="n">6,266 of 6,266</b>Steps where a second emulator, Gopher2600, had the same memory after the same inputs.</p>
+    <p><b class="n">0 differences</b>The game comes with a solver in Python that proves its rooms can be finished. It agreed with the cartridge on every frame of play.</p>
+  </div>
+</div></section>
+
+<section id="start" class="alt"><div class="wrap split">
+  <div>
+    <h2>Get started</h2>
+    <p>You need Node 22 or later. The route on this page comes with the source, and it was made on the <a href="https://stellasevolution.retroverse.studio/downloads/stella-was-alone-v1.0-rc3.bin">Stella Was Alone download</a>, so you can play it back yourself.</p>
+    <p>Two helper programs are optional: <a href="https://github.com/JetSetIlly/Gopher2600">Gopher2600</a> for <code>verify</code> and for reading a cartridge's code, and <a href="https://stella-emu.github.io/">Stella</a> for a second opinion on the cartridge type.</p>
+    <p>No commercial games are included. Use cartridge files you own.</p>
+    <p class="row"><a class="btn" href="https://github.com/retroverse-studios/cartographer#readme">Read the guide</a></p>
+  </div>
+  <pre tabindex="0" aria-label="Commands to install Cartographer and replay the route"><code>git clone https://github.com/retroverse-studios/cartographer.git
+cd cartographer
+npm install
+npm run build
+
+# see which helpers you have
+node dist/cli.js doctor
+
+# play back the ten rooms
+node dist/cli.js play stella-was-alone-v1.0-rc3.bin \
+  --script examples/stella-was-alone.route.json \
+  --out replay.json</code></pre>
+</div></section>
+
+<section><div class="wrap split">
+  <div>
+    <h2>Play it yourself</h2>
+    <p>The recorder runs a cartridge in your browser and saves every joystick move you make. Cartographer can then play your run back and compare it with its own.</p>
+    <p>Your cartridge file stays on your computer.</p>
+    <p class="row"><a class="btn quiet" href="recorder/">Open the recorder</a></p>
+  </div>
+  <div>
+    <h2>What it cannot do yet</h2>
+    <ul class="limits">
+      <li>Find the best route. It stops at the first one that works. In rooms 3 to 10 it used 5 to 16 jumps where the game's solver plans 2 to 7 moves.</li>
+      <li>Start from nothing. You tell it which bytes of memory matter and what counts as finishing.</li>
+      <li>Use paddles or keypads.</li>
+      <li>Say how responsive a game feels. <code>measure</code> prints a figure, and it is <a href="https://github.com/retroverse-studios/cartographer#known-problems">not one to rely on yet</a>.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="alt" id="who"><div class="wrap">
+  <h2>Who made this, and how</h2>
+  <p>The idea and the direction are Michael Borck's. Generative AI models wrote the specs, the code, the tests and this page under his direction, and he reviews and approves what is published. He has watched the 2600 scene for a long time and is not an expert on the machine. <a href="https://github.com/retroverse-studios/cartographer/blob/main/AI-USE.md">How AI was used, in full</a>.</p>
+  <p>The hard parts belong to other people. <a href="https://github.com/6502ts/6502.ts">6502.ts</a>, by Christian Speckner and contributors, is the emulator that runs every game here. <a href="https://github.com/JetSetIlly/Gopher2600">Gopher2600</a> is by Stephen Illingworth. <a href="https://stella-emu.github.io/">Stella</a> is by Bradford Mott, Stephen Anthony and the Stella team.</p>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <p>Made by <a href="https://retroverse.studio/">RetroVerse Studios</a>. More games and tools at <a href="https://2600.retroverse.studio/">RetroVerse 2600</a>. MIT licence.</p>
+  <p>Mistakes may remain. If you find one, please <a href="https://github.com/retroverse-studios/cartographer/issues">open an issue</a> or send a pull request.</p>
+  <p>Atari and Atari 2600 are trademarks of their owner. This is a hobby project with no connection to Atari.</p>
+</div></footer>
+
+<script src="rooms.js"></script>
+<script src="map.js"></script>
+</body>
+</html>

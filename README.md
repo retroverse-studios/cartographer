@@ -1,5 +1,7 @@
 # Cartographer
 
+**Website:** https://cartographer.retroverse.studio/
+
 A toolkit that inspects, plays and measures Atari 2600 cartridges. It studies a
 ROM from the outside, reads its manual if you have one, runs it headless with
 different players, maps what can be reached, fingerprints its display kernel,
@@ -8,7 +10,7 @@ and reports design measures.
 It is a tool, not a game, and the sister of Cartwright, which makes cartridges.
 Until 2026-11-30 it was called Atari Playtester.
 
-**Status, 2026-12-17:** v0.1 built (M0 through M5 done, 21/21 tests passing).
+**Status, 2026-12-17:** v0.1 built (M0 through M5 done, 22/22 tests passing).
 The CLI commands (`doctor`, `probe`, `read`, `play`, `verify`, `measure`, `kernel`,
 `batch`) and the offline browser human-play recorder (`recorder/index.html`)
 run. A review on 2026-12-15 found measures that need rework before their
@@ -50,6 +52,12 @@ Each tool is a small command that reads or writes two plain JSON formats: a
 | `measure` | One or more `trace.json` files | Design report (JSON and text) | Computes responsiveness, flicker, contrast, time to first event, restart friction, policy spread, variation diffs and 262-line health |
 | `kernel` | ROM | Kernel report (JSON and text) | Logs TIA writes per scanline to classify kernel shape, playfield symmetry, sprite multiplexing, score trick and timing headroom |
 | `batch` | ROMs or folders | Offline HTML report + `summary.json` | Runs `probe`, `kernel`, `play` (with keyframe contact sheets) and `measure` across a batch of ROMs and clusters them by kernel family |
+
+`read --llm` can also ask a language model to read the manual. It uses
+`OPENAI_API_KEY` or `ANTHROPIC_API_KEY`. With `--llm-url` (or
+`CARTOGRAPHER_LLM_URL`) it asks the server you name instead, such as a local
+Ollama. That server is never sent your OpenAI key; if it needs a key, put it in
+`CARTOGRAPHER_LLM_KEY`.
 
 ## Helper programs
 
@@ -126,6 +134,17 @@ found the same RAM in Gopher2600 at all 6,266 steps compared, and the solver
 agreed with the ROM on every frame of play. Three other settings also finished
 all ten rooms.
 
+The route is in `examples/`, and it was made on the ROM you can
+[download from the game's page](https://stellasevolution.retroverse.studio/alone/).
+To play it back and check it in the second emulator:
+
+```
+cartographer play stella-was-alone-v1.0-rc3.bin \
+  --script examples/stella-was-alone.route.json --out replay.json
+cartographer verify stella-was-alone-v1.0-rc3.bin \
+  --trace examples/stella-was-alone.route.json --frames 7000
+```
+
 These are routes, not best routes. Each room stops at the first one found, and
 it used 5 to 16 jumps in the two-shape rooms where the solver plans 2 to 7
 moves. The upside-down second run of the ten rooms has not been tried.
@@ -166,6 +185,13 @@ The [Keepers](https://github.com/retroverse-studios/keepers) series and
 design playtesting is when you have a Python rule model. Cartographer brings
 that same kind of inspection to any 2600 ROM, with or without source code or a
 Python model.
+
+## The website
+
+`site/` is the page at https://cartographer.retroverse.studio/. A push to
+`main` that changes it publishes it, with a copy of `recorder/`. Its room maps
+come from the route in `examples/`:
+`node tools/make-room-maps.mjs stella-was-alone-v1.0-rc3.bin`.
 
 ## Read these
 

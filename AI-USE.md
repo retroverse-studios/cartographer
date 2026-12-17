@@ -10,6 +10,8 @@ This page is here so they can decide with the facts in front of them.
   headless runner, Go-Explore searcher, design measurer, manual reader, batch
   report, browser play recorder, and the code that calls Gopher2600 and Stella.
 - Wrote the automated tests.
+- Designed and wrote the website, including its text. The room maps on it are
+  drawn from a recorded run of the real cartridge, not by an image model.
 
 Several different models were used over the life of the project.
 
