@@ -1,0 +1,27 @@
+{
+  "name": "cartographer",
+  "version": "0.1.0",
+  "description": "Inspect, play, map and measure Atari 2600 cartridges.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "bin": {
+    "cartographer": "./dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test dist/test/*.test.js",
+    "dev": "tsc && node dist/cli.js"
+  },
+  "dependencies": {
+    "6502.ts": "1.1.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^6.0.3"
+  }
+}
