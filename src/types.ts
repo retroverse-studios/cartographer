@@ -228,6 +228,15 @@ export interface FrameTelemetry {
   audioWrites: number;
 }
 
+/** What the game did about one press (see `src/response.ts`). */
+export interface InputResponse {
+  /** Frame the press was made on, and the whole input from then on. */
+  frame: number;
+  mask: number;
+  /** Frames until the picture or sound differed from a run without the press; 1 is the same frame. Null if it never did. */
+  latencyFrames: number | null;
+}
+
 export interface RamSample {
   frame: number;
   hex: string;
@@ -288,6 +297,8 @@ export interface PlayTrace {
     traps: Array<{ frame: number; reason: string }>;
   };
   frames: FrameTelemetry[];
+  /** One entry for each press made in play. Missing from recorder exports and older traces. */
+  responses?: InputResponse[];
   ramSamples: RamSample[];
   explore?: ExploreSummary;
   keyframes: KeyframeRecord[];
@@ -362,13 +373,15 @@ export interface SingleMeasure {
     oddFrameCount: number;
     trapCount: number;
   };
+  /** Null when the trace does not say how the game answered each press. */
   responsiveness: {
-    inputChanges: number;
-    respondedChanges: number;
-    responseRate: number;
+    presses: number;
+    answered: number;
+    /** Null when nothing was pressed. */
+    responseRate: number | null;
     minLatencyFrames: number | null;
     medianLatencyFrames: number | null;
-  };
+  } | null;
   events: {
     firstMovementFrame: number | null;
     firstSoundFrame: number | null;

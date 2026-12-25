@@ -148,6 +148,9 @@ visualisers can inspect it without re-running the emulator.
       "audioWrites": 2
     }
   ],
+  "responses": [
+    { "frame": 80, "mask": 2, "latencyFrames": 1 }
+  ],
   "ramSamples": [
     { "frame": 66, "hex": "..." }
   ],
@@ -165,6 +168,14 @@ visualisers can inspect it without re-running the emulator.
   ]
 }
 ```
+
+`responses` has one entry for each press made in play. `latencyFrames` counts
+frames until the picture or sound differed from the same run without that press
+(1 is the same frame), or is `null` if nothing differed within 10 frames. Traces
+from the recorder, and those made before 2026-12-22, do not have it.
+
+`collisionMask` holds the pairs of objects that touched during that frame, as 15
+bits. The console remembers a touch until the game clears it; this does not.
 
 `explore.stages` is present when the goal was set to be reached more than once
 (`--goal-count`), with one entry for each goal tried.

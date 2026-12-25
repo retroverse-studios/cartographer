@@ -100,7 +100,7 @@ export function discoverRoms(inputs: string[], recursive = false, maxRoms = 100)
   for (const raw of inputs) {
     if (found.length >= maxRoms) break;
     const abs = path.resolve(raw);
-    if (!fs.existsSync(abs)) continue;
+    if (!fs.existsSync(abs)) throw new Error(`No such file or folder: ${raw}`);
     const st = fs.statSync(abs);
     if (st.isDirectory()) walkDir(abs);
     else if (st.isFile()) addFile(abs);
@@ -201,11 +201,19 @@ function esc(s: string): string {
     .replace(/"/g, '&quot;');
 }
 
+/** Median frames to answer a press, and the share of presses answered. */
+function latencyText(m: SingleMeasure): string {
+  const r = m.responsiveness;
+  if (!r || r.responseRate === null) return 'n/a';
+  const share = `${Math.round(r.responseRate * 100)}% of presses`;
+  return r.medianLatencyFrames !== null ? `${r.medianLatencyFrames}f (${share})` : share;
+}
+
 export function renderBatchHtml(summary: BatchSummary): string {
   const okEntries = summary.entries.filter((e) => e.ok && e.description && e.kernel && e.randomMeasure && e.idleMeasure);
   const latencies = okEntries
-    .map((e) => e.randomMeasure!.responsiveness.medianLatencyFrames)
-    .filter((v): v is number => v !== null)
+    .map((e) => e.randomMeasure!.responsiveness?.medianLatencyFrames)
+    .filter((v): v is number => v != null)
     .sort((a, b) => a - b);
   const medLat = latencies.length > 0 ? `${latencies[Math.floor(latencies.length / 2)]}f` : 'n/a';
   const avgContrast =
@@ -246,8 +254,8 @@ export function renderBatchHtml(summary: BatchSummary): string {
       const scanText = clean
         ? '262 clean'
         : `${rm.frameHealth.minScanlines}-${rm.frameHealth.maxScanlines} (${rm.frameHealth.oddFrameCount} odd)`;
-      const latVal = rm.responsiveness.medianLatencyFrames ?? 999;
-      const latText = rm.responsiveness.medianLatencyFrames !== null ? `${rm.responsiveness.medianLatencyFrames}f (${Math.round(rm.responsiveness.responseRate * 100)}%)` : 'n/a';
+      const latVal = rm.responsiveness?.medianLatencyFrames ?? 999;
+      const latText = latencyText(rm);
       const flickerPct = (rm.visual.meanFlickerRatio * 100).toFixed(2);
       const audioPct = Math.round(rm.pacing.audioDutyCycle * 100);
       const searchStr = `${e.slug} ${d.rom.name} ${d.rom.cartridge} ${k.classification.family} ${k.classification.tags.join(' ')}`.toLowerCase();
@@ -307,7 +315,7 @@ export function renderBatchHtml(summary: BatchSummary): string {
         <dl class="kv-grid">
           <div><dt>Start / Select</dt><dd>${esc(d.start.trigger)}${d.start.pressCount ? ` x${d.start.pressCount}` : ''} / ${d.variations.selectCount} mode${d.variations.selectCount === 1 ? '' : 's'}</dd></div>
           <div><dt>Controls</dt><dd>${esc(d.controls.activeInputs.join(', ') || 'none')}${switches.length ? ` (${switches.join(', ')})` : ''}</dd></div>
-          <div><dt>Responsiveness</dt><dd>${rm.responsiveness.medianLatencyFrames !== null ? `${rm.responsiveness.medianLatencyFrames}f median` : 'n/a'} (${Math.round(rm.responsiveness.responseRate * 100)}%)</dd></div>
+          <div><dt>Responsiveness</dt><dd>${esc(latencyText(rm))}</dd></div>
           <div><dt>Visuals</dt><dd>contrast ${rm.visual.meanLumaContrast.toFixed(3)}, lit ${Math.round(rm.visual.meanLitFraction * 100)}%, flicker ${(rm.visual.meanFlickerRatio * 100).toFixed(2)}%</dd></div>
           <div><dt>Idle vs random</dt><dd>screens ${im.visual.uniqueScreens} &rarr; ${rm.visual.uniqueScreens}, activity ${im.pacing.meanPixelDiff} &rarr; ${rm.pacing.meanPixelDiff} px/f</dd></div>
           <div><dt>RAM candidates</dt><dd>${posCands.length} position, ${bcdCands.length} BCD score (${d.memory.candidates.length} total)</dd></div>

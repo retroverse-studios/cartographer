@@ -29,30 +29,16 @@ function round(v: number, digits = 3): number {
 export function measureTrace(trace: PlayTrace): SingleMeasure {
   const startF = trace.run.startedAtFrame;
   const playFrames = trace.frames.filter((f) => f.frame >= startF);
-  const frameMap = new Map(trace.frames.map((f) => [f.frame, f]));
-
-  // ---- Responsiveness: latency from active input change to visual/audio/RAM response ----
-  const latencies: number[] = [];
-  let inputChanges = 0;
-  let respondedChanges = 0;
-
-  for (const ev of trace.inputs) {
-    if (ev.frame < startF || ev.mask === 0) continue;
-    inputChanges++;
-    let found: number | null = null;
-    for (let d = 1; d <= 10; d++) {
-      const f = frameMap.get(ev.frame + d);
-      if (!f) break;
-      if (f.pixelDiff >= 6 || f.audioWrites > 0 || f.ramDiffCount > 0) {
-        found = d;
-        break;
-      }
-    }
-    if (found !== null) {
-      respondedChanges++;
-      latencies.push(found);
-    }
+  if (playFrames.length === 0) {
+    throw new Error(
+      `The trace of ${trace.rom.name} holds inputs but no measurements. Play it back first, then measure the new file: ` +
+        'cartographer play <rom> --script <this trace> --out replay.json',
+    );
   }
+
+  // ---- Responsiveness: which presses changed the picture or sound, and how soon ----
+  const responses = trace.responses?.filter((r) => r.frame >= startF);
+  const latencies = (responses ?? []).map((r) => r.latencyFrames).filter((l): l is number => l !== null);
 
   // ---- First events (relative to startedAtFrame) ----
   let firstMovementFrame: number | null = null;
@@ -115,25 +101,30 @@ export function measureTrace(trace: PlayTrace): SingleMeasure {
     ramHashes.add(f.ramHash);
   }
 
+  // `timing.oddFrames` is a short list of examples, so count from the frames, past the power-on ones.
+  const oddFrameCount = trace.frames.filter((f) => f.frame > 5 && f.scanlines !== 262).length;
+
   const measure: SingleMeasure = {
     romName: trace.rom.name,
     player: trace.run.player,
     variation: trace.run.variation,
     frames: playFrames.length,
     frameHealth: {
-      clean262: trace.timing.oddFrames.length === 0 && trace.timing.minScanlines === 262 && trace.timing.maxScanlines === 262,
+      clean262: oddFrameCount === 0 && trace.timing.minScanlines === 262 && trace.timing.maxScanlines === 262,
       minScanlines: trace.timing.minScanlines,
       maxScanlines: trace.timing.maxScanlines,
-      oddFrameCount: trace.timing.oddFrames.length,
+      oddFrameCount,
       trapCount: trace.timing.traps.length,
     },
-    responsiveness: {
-      inputChanges,
-      respondedChanges,
-      responseRate: inputChanges > 0 ? round(respondedChanges / inputChanges, 3) : 0,
-      minLatencyFrames: latencies.length > 0 ? Math.min(...latencies) : null,
-      medianLatencyFrames: median(latencies),
-    },
+    responsiveness: responses
+      ? {
+          presses: responses.length,
+          answered: latencies.length,
+          responseRate: responses.length > 0 ? round(latencies.length / responses.length, 3) : null,
+          minLatencyFrames: latencies.length > 0 ? Math.min(...latencies) : null,
+          medianLatencyFrames: median(latencies),
+        }
+      : null,
     events: {
       firstMovementFrame,
       firstSoundFrame,
@@ -227,11 +218,11 @@ export function measureTraces(traces: PlayTrace[]): MeasureReport {
     } else {
       const byContrast = singles.slice().sort((a, b) => b.visual.meanLumaContrast - a.visual.meanLumaContrast);
       const byActivity = singles.slice().sort((a, b) => b.pacing.meanPixelDiff - a.pacing.meanPixelDiff);
-      const withLat = singles.filter((s) => s.responsiveness.medianLatencyFrames !== null);
+      const withLat = singles.flatMap((s) => (s.responsiveness?.medianLatencyFrames != null ? [{ name: s.romName, frames: s.responsiveness.medianLatencyFrames }] : []));
       if (withLat.length > 0) {
-        withLat.sort((a, b) => a.responsiveness.medianLatencyFrames! - b.responsiveness.medianLatencyFrames!);
+        withLat.sort((a, b) => a.frames - b.frames);
         highlights.push(
-          `Fastest input response: ${withLat[0].romName} (median ${withLat[0].responsiveness.medianLatencyFrames} frames).`,
+          `Fastest input response: ${withLat[0].name} (median ${withLat[0].frames} frames).`,
         );
       }
       highlights.push(
@@ -248,6 +239,16 @@ export function measureTraces(traces: PlayTrace[]): MeasureReport {
   return report;
 }
 
+function formatResponsiveness(m: SingleMeasure): string {
+  const r = m.responsiveness;
+  if (!r) return 'not recorded in this trace (play it back with `play --script` to get it)';
+  if (r.presses === 0) return 'nothing was pressed';
+  return (
+    `${r.answered}/${r.presses} presses changed the picture or sound (${Math.round((r.responseRate ?? 0) * 100)}%)` +
+    (r.medianLatencyFrames !== null ? `, latency min=${r.minLatencyFrames}f median=${r.medianLatencyFrames}f` : '')
+  );
+}
+
 export function formatMeasureSummary(report: MeasureReport): string {
   const lines: string[] = [];
   for (const m of report.traces) {
@@ -259,10 +260,7 @@ export function formatMeasureSummary(report: MeasureReport): string {
         (m.frameHealth.trapCount ? `, ${m.frameHealth.trapCount} traps` : ''),
     );
     lines.push(
-      `  Responsiveness: ${m.responsiveness.respondedChanges}/${m.responsiveness.inputChanges} inputs responded (${Math.round(m.responsiveness.responseRate * 100)}%)` +
-        (m.responsiveness.medianLatencyFrames !== null
-          ? `, latency min=${m.responsiveness.minLatencyFrames}f median=${m.responsiveness.medianLatencyFrames}f`
-          : ''),
+      `  Responsiveness: ${formatResponsiveness(m)}`,
     );
     lines.push(
       `  First events:   move=${m.events.firstMovementFrame ?? 'n/a'}f | sound=${m.events.firstSoundFrame ?? 'n/a'}f | ` +

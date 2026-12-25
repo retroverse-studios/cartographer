@@ -1,15 +1,17 @@
 #!/usr/bin/env node
-// Cartographer CLI: five small commands sharing description.json and trace.json.
+// Cartographer CLI: small commands sharing description.json and trace.json.
 import fs from 'node:fs';
 import path from 'node:path';
 import { runBatch } from './batch.js';
 import { formatDoctor, runDoctor } from './external.js';
+import { parseArgs, parseGoal } from './flags.js';
 import { analyzeKernel, formatKernelSummary } from './kernel.js';
+import { sha256Hex } from './machine.js';
 import { formatMeasureSummary, measureTraces } from './measure.js';
 import { formatPlaySummary, playRom, type PlayerKind } from './play.js';
 import { formatProbeSummary, probeRom } from './probe.js';
 import { checkDoclingHealth, formatHeyStellaToml, formatReadSummary, readManualWithStats } from './read.js';
-import type { GameDescription, InputEvent, PlayTrace } from './types.js';
+import { TRACE_SCHEMA, type GameDescription, type InputEvent, type PlayTrace } from './types.js';
 import { formatVerifySummary, verifyTrace } from './verify.js';
 
 function printHelp(): void {
@@ -25,30 +27,11 @@ Usage:
   cartographer kernel  <rom.bin> [--desc <description.json>] [--cart-type <type>] [--frames 30] [--out <kernel.json>]
   cartographer batch   <rom-or-dir...> --out <report-dir> [--frames 240] [--seed 1] [--recursive] [--max-roms 100] [--with-manuals] [--cart-type <type>] [--gopher2600 <path>] [--stella <path>] [--title "Report title"]
 
+Every command also takes --json, to print JSON in place of the short report.
+
 Optional helpers: Gopher2600 (static disassembly) and Stella (cartridge-type check).
 Run "cartographer doctor" to see which are found. A missing helper only skips its check.
 `);
-}
-
-function parseFlags(argv: string[]): { positional: string[]; flags: Record<string, string | boolean> } {
-  const positional: string[] = [];
-  const flags: Record<string, string | boolean> = {};
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
-    if (arg.startsWith('--')) {
-      const key = arg.slice(2);
-      const next = argv[i + 1];
-      if (!next || next.startsWith('--')) {
-        flags[key] = true;
-      } else {
-        flags[key] = next;
-        i++;
-      }
-    } else {
-      positional.push(arg);
-    }
-  }
-  return { positional, flags };
 }
 
 function writeJson(outPath: string, data: unknown): void {
@@ -57,7 +40,26 @@ function writeJson(outPath: string, data: unknown): void {
 }
 
 function readJson<T>(filePath: string): T {
-  return JSON.parse(fs.readFileSync(filePath, 'utf8')) as T;
+  const text = fs.readFileSync(filePath, 'utf8');
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new Error(`${filePath} is not a JSON file.`);
+  }
+}
+
+/** Checks that a file is a play trace before anything relies on it. */
+function asTrace(data: unknown, filePath: string): PlayTrace {
+  const trace = data as Partial<PlayTrace> | null;
+  if (trace?.schema !== TRACE_SCHEMA || !Array.isArray(trace.inputs) || !trace.run) {
+    throw new Error(`${filePath} is not a play trace. "cartographer play <rom> --out trace.json" makes one.`);
+  }
+  return trace as PlayTrace;
+}
+
+function warnIfOtherRom(what: string, made: { name: string; sha256: string } | undefined, romPath: string): void {
+  if (!made?.sha256 || made.sha256 === sha256Hex(new Uint8Array(fs.readFileSync(romPath)))) return;
+  console.error(`Warning: this ${what} was made from a different ROM file (${made.name}), so it may not fit ${path.basename(romPath)}.`);
 }
 
 async function main(): Promise<void> {
@@ -67,14 +69,13 @@ async function main(): Promise<void> {
     return;
   }
 
-  const { positional, flags } = parseFlags(rest);
-  const strFlag = (k: string): string | undefined => (typeof flags[k] === 'string' ? (flags[k] as string) : undefined);
-  const numFlag = (k: string): number | undefined => {
-    const v = strFlag(k);
-    return v !== undefined ? Number(v) : undefined;
-  };
+  const { positional, text: strFlag, number: numFlag, on } = parseArgs(cmd, rest);
+  if (on('help')) {
+    printHelp();
+    return;
+  }
   const outPath = strFlag('out');
-  const jsonOnly = Boolean(flags['json']);
+  const jsonOnly = on('json');
 
   if (cmd === 'doctor') {
     const lines = await runDoctor({ gopher2600: strFlag('gopher2600'), stella: strFlag('stella') });
@@ -103,7 +104,7 @@ async function main(): Promise<void> {
   }
 
   if (cmd === 'read') {
-    if (flags['check']) {
+    if (on('check')) {
       const url = strFlag('docling-url') ?? process.env.DOCLING_URL;
       if (!url) throw new Error('read --check requires --docling-url <url> or DOCLING_URL');
       const health = await checkDoclingHealth(url);
@@ -119,9 +120,9 @@ async function main(): Promise<void> {
       source,
       description: existing,
       doclingUrl: strFlag('docling-url'),
-      forceOcr: Boolean(flags['force-ocr']),
-      noCache: Boolean(flags['no-cache']),
-      useLlm: Boolean(flags['llm']),
+      forceOcr: on('force-ocr'),
+      noCache: on('no-cache'),
+      useLlm: on('llm'),
       llmUrl: strFlag('llm-url'),
       llmModel: strFlag('llm-model'),
     });
@@ -141,30 +142,7 @@ async function main(): Promise<void> {
     if (!romPath) throw new Error('kernel requires <rom.bin>');
     const descPath = strFlag('desc');
     const desc = descPath ? readJson<GameDescription>(descPath) : undefined;
-    const cellFieldsFlag = strFlag('cell-fields');
-    const goalFlag = strFlag('goal');
-    if (desc && cellFieldsFlag) {
-      desc.memory.cell = {
-        mode: 'ram_fields',
-        fields: cellFieldsFlag
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
-      };
-    }
-    if (desc && goalFlag) {
-      const [target, condRaw, valRaw] = goalFlag.split(':');
-      const condition = (condRaw === 'equals' || condRaw === 'nonzero' ? condRaw : 'increment') as
-        | 'increment'
-        | 'equals'
-        | 'nonzero';
-      const isAddr = /^0x|^\$/i.test(target);
-      desc.memory.goal = {
-        ...(isAddr ? { ramAddr: target } : { symbol: target }),
-        condition,
-        ...(valRaw !== undefined ? { value: Number(valRaw) } : {}),
-      };
-    }
+    if (desc) warnIfOtherRom('description', desc.rom, romPath);
     const report = await analyzeKernel({
       romPath,
       description: desc,
@@ -199,19 +177,8 @@ async function main(): Promise<void> {
       if (!desc?.memory.cell) throw new Error('--cell-when needs --desc and --cell-fields');
       desc.memory.cell.when = cellWhenFlag.split(',').map((t) => t.trim()).filter(Boolean);
     }
-    if (desc && goalFlag) {
-      const [target, condRaw, valRaw] = goalFlag.split(':');
-      const condition = (condRaw === 'equals' || condRaw === 'nonzero' ? condRaw : 'increment') as
-        | 'increment'
-        | 'equals'
-        | 'nonzero';
-      const isAddr = /^0x|^\$/i.test(target);
-      desc.memory.goal = {
-        ...(isAddr ? { ramAddr: target } : { symbol: target }),
-        condition,
-        ...(valRaw !== undefined ? { value: Number(valRaw) } : {}),
-      };
-    }
+    if (desc && goalFlag) desc.memory.goal = parseGoal(goalFlag);
+    if (desc) warnIfOtherRom('description', desc.rom, romPath);
     const scriptPath = strFlag('script');
     const player = (strFlag('player') ?? (scriptPath ? 'script' : 'random')) as PlayerKind;
     if (scriptPath && player !== 'script') throw new Error('--script plays back a trace, so it cannot be used with another --player');
@@ -221,12 +188,18 @@ async function main(): Promise<void> {
     let recorded: PlayTrace['run'] | undefined;
     if (scriptPath) {
       const parsed = readJson<PlayTrace | InputEvent[]>(scriptPath);
-      scriptInputs = Array.isArray(parsed) ? parsed : parsed.inputs;
-      recorded = Array.isArray(parsed) ? undefined : parsed.run;
+      if (Array.isArray(parsed)) {
+        scriptInputs = parsed;
+      } else {
+        const trace = asTrace(parsed, scriptPath);
+        scriptInputs = trace.inputs;
+        recorded = trace.run;
+        warnIfOtherRom('trace', trace.rom, romPath);
+      }
     }
 
-    const diffLeft = ((strFlag('diff-left') ?? recorded?.variation?.diffLeft)?.toUpperCase() === 'A' ? 'A' : 'B') as 'A' | 'B';
-    const diffRight = ((strFlag('diff-right') ?? recorded?.variation?.diffRight)?.toUpperCase() === 'A' ? 'A' : 'B') as 'A' | 'B';
+    const diffLeft = (strFlag('diff-left') ?? recorded?.variation?.diffLeft) === 'A' ? 'A' : 'B';
+    const diffRight = (strFlag('diff-right') ?? recorded?.variation?.diffRight) === 'A' ? 'A' : 'B';
 
     const trace = await playRom({
       romPath,
@@ -240,9 +213,10 @@ async function main(): Promise<void> {
         selectPresses: numFlag('select') ?? recorded?.variation?.selectPresses ?? 0,
         diffLeft,
         diffRight,
-        bw: Boolean(flags['bw'] ?? recorded?.variation?.bw),
+        bw: on('bw') || Boolean(recorded?.variation?.bw),
       },
       scriptInputs,
+      scriptStartFrame: recorded?.startedAtFrame,
       voiceDelayFrames: numFlag('voice-delay'),
       exploreIterations: numFlag('iterations'),
       exploreRolloutFrames: numFlag('rollout'),
@@ -266,7 +240,7 @@ async function main(): Promise<void> {
     const desc = descPath ? readJson<GameDescription>(descPath) : undefined;
     const report = await verifyTrace({
       romPath,
-      trace: readJson<PlayTrace>(tracePath),
+      trace: asTrace(readJson(tracePath), tracePath),
       cartridgeType: strFlag('cart-type') ?? desc?.rom.cartridgeType,
       gopher2600Path: strFlag('gopher2600'),
       maxFrames: numFlag('frames'),
@@ -281,7 +255,7 @@ async function main(): Promise<void> {
 
   if (cmd === 'measure') {
     if (positional.length === 0) throw new Error('measure requires one or more <trace.json> files');
-    const traces = positional.map((p) => readJson<PlayTrace>(p));
+    const traces = positional.map((p) => asTrace(readJson(p), p));
     const report = measureTraces(traces);
     if (outPath) writeJson(outPath, report);
     if (jsonOnly) console.log(JSON.stringify(report, null, 2));
@@ -297,12 +271,12 @@ async function main(): Promise<void> {
       outDir: dir,
       frames: numFlag('frames'),
       seed: numFlag('seed'),
-      recursive: Boolean(flags['recursive']),
+      recursive: on('recursive'),
       maxRoms: numFlag('max-roms'),
       cartridgeType: strFlag('cart-type'),
       gopher2600Path: strFlag('gopher2600'),
       stellaPath: strFlag('stella'),
-      withManuals: Boolean(flags['with-manuals']),
+      withManuals: on('with-manuals'),
       doclingUrl: strFlag('docling-url'),
       title: strFlag('title'),
       onProgress: jsonOnly ? undefined : (msg) => console.log(msg),

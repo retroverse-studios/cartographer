@@ -59,7 +59,7 @@
     <div><dt>read</dt><dd>Reads the manual and compares it with what <code>probe</code> found.</dd></div>
     <div><dt>play</dt><dd>Plays the game with no screen: idle, at random, from a recording, or searching for a goal you set.</dd></div>
     <div><dt>verify</dt><dd>Plays the same inputs in a second emulator and compares memory at every step.</dd></div>
-    <div><dt>measure</dt><dd>Reports flicker, contrast, restart time, and frames that run long or short.</dd></div>
+    <div><dt>measure</dt><dd>Reports how soon the game answers a press, flicker, contrast, restart time, and frames that run long or short.</dd></div>
     <div><dt>kernel</dt><dd>Works out how the game draws its screen, line by line.</dd></div>
     <div><dt>batch</dt><dd>Runs the others over a folder of cartridges and writes one report.</dd></div>
     <div><dt>doctor</dt><dd>Says which optional helper programs it found on your computer.</dd></div>
@@ -111,7 +111,7 @@ node dist/cli.js play stella-was-alone-v1.0-rc3.bin \
       <li>Find the best route. It stops at the first one that works. In rooms 3 to 10 it used 5 to 16 jumps where the game's solver plans 2 to 7 moves.</li>
       <li>Start from nothing. You tell it which bytes of memory matter and what counts as finishing.</li>
       <li>Use paddles or keypads.</li>
-      <li>Say how responsive a game feels. <code>measure</code> prints a figure, and it is <a href="https://github.com/retroverse-studios/cartographer#known-problems">not one to rely on yet</a>.</li>
+      <li>Say how good a game feels to play. <code>measure</code> counts <a href="https://github.com/retroverse-studios/cartographer#what-measure-says-about-responsiveness">which presses the game answered and how soon</a>. The rest needs people.</li>
     </ul>
   </div>
 </div></section>

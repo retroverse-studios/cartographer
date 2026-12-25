@@ -11,6 +11,7 @@ import {
   type FrameResult,
   type MachineSnapshot,
 } from './machine.js';
+import { findResponses } from './response.js';
 import { writeContactSheet, writePng, type SheetTile } from './png.js';
 import {
   DEFAULT_VARIATION,
@@ -40,6 +41,8 @@ export interface PlayOptions {
   seed?: number;
   variation?: Partial<VariationConfig>;
   scriptInputs?: InputEvent[];
+  /** Frame at which play began in the run being played back, so that measures leave out the title screen again. */
+  scriptStartFrame?: number;
   voiceDelayFrames?: number;
   exploreIterations?: number;
   exploreRolloutFrames?: number;
@@ -539,7 +542,7 @@ export async function playRom(options: PlayOptions): Promise<PlayTrace> {
     fullHistoryMaskFn = expandEventsToMaskFn(options.scriptInputs);
     const lastEvFrame = options.scriptInputs.length > 0 ? options.scriptInputs[options.scriptInputs.length - 1].frame : 0;
     totalFramesToRun = options.frames ?? Math.max(totalPlayFrames, lastEvFrame + 30);
-    startedAtFrame = 0;
+    startedAtFrame = Math.min(options.scriptStartFrame ?? 0, Math.max(0, totalFramesToRun - 1));
   } else if (options.player === 'explore') {
     const startup = buildStartupInputs(options.description, variation);
     startedAtFrame = startup.startedAtFrame;
@@ -698,6 +701,9 @@ export async function playRom(options: PlayOptions): Promise<PlayTrace> {
   const elapsedSec = Math.max(0.001, (performance.now() - t0) / 1000);
   const fpsMeasured = Number((totalFramesToRun / elapsedSec).toFixed(1));
 
+  await machine.reset(variation, seed);
+  const responses = await findResponses(machine, recordedHistory, startedAtFrame);
+
   return {
     schema: TRACE_SCHEMA,
     rom: { name: romName, sha256: romSha },
@@ -718,6 +724,7 @@ export async function playRom(options: PlayOptions): Promise<PlayTrace> {
       traps: traps.slice(0, 32),
     },
     frames,
+    responses,
     ramSamples,
     ...(exploreSummary ? { explore: exploreSummary } : {}),
     keyframes,

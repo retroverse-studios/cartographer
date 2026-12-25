@@ -75,7 +75,8 @@ export interface VerifyReport {
     odd6502ts: OddFrame[];
     oddGopher2600: OddFrame[];
   };
-  verdict: 'agree' | 'state agrees, line counts differ' | 'disagree';
+  /** 'not run' means nothing was compared; `skipped` says why. */
+  verdict: 'agree' | 'state agrees, line counts differ' | 'disagree' | 'not run';
   warnings: string[];
 }
 
@@ -279,7 +280,7 @@ export async function verifyTrace(options: VerifyOptions): Promise<VerifyReport>
     lineOffset: 0,
     ram: { agrees: false, stepsIdentical: 0, firstDifferentStep: null, recovered: false, differingBytes: [], powerOnBytes: [], powerOnSteps: 0 },
     lineCounts: { agrees: false, odd6502ts: [], oddGopher2600: [] },
-    verdict: 'disagree',
+    verdict: 'not run',
     warnings,
   });
 

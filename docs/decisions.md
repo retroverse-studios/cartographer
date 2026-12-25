@@ -160,8 +160,9 @@ so a trace never depends on it.
 **D. Sharing it.** Decide after running on real homebrew cartridges and seeing
 what findings hold up. Being Node/TypeScript, it could go on npm later.
 
-**E. A git repository.** Licence is settled as MIT (decision 13). The git
-repository is not initialised yet.
+**E. A git repository.** Settled on 2026-12-17. Public at
+https://github.com/retroverse-studios/cartographer, under MIT (decision 13).
+Since 2026-12-22 GitHub runs the tests on every push.
 
 **F. Optional LLM extractor in `read`.** Docling async conversion, caching and
 deterministic Markdown extraction are implemented (decision 14). Optional LLM

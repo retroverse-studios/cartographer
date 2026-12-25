@@ -10,11 +10,11 @@ and reports design measures.
 It is a tool, not a game, and the sister of Cartwright, which makes cartridges.
 Until 2026-11-30 it was called Atari Playtester.
 
-**Status, 2026-12-17:** v0.1 built (M0 through M5 done, 22/22 tests passing).
+**Status, 2026-12-22:** v0.1 built (M0 through M5 done, 34 tests).
 The CLI commands (`doctor`, `probe`, `read`, `play`, `verify`, `measure`, `kernel`,
 `batch`) and the offline browser human-play recorder (`recorder/index.html`)
-run. A review on 2026-12-15 found measures that need rework before their
-numbers are relied on; see "Known problems" below. Tested across 16 RetroVerse cartridges (4K to 256K 3E), live Docling
+run. Reviews on 2026-12-15 and 2026-12-22 found wrong measures. Responsiveness
+and collisions are fixed since; see "Known problems" below for the rest. Tested across 16 RetroVerse cartridges (4K to 256K 3E), live Docling
 async PDF/HTML conversion, and Go-Explore solving all ten rooms of Stella Was
 Alone in one run (and Room 1 with a 30-frame voice delay). Next up: the same
 for Stella Was Together, and human play calibration.
@@ -34,7 +34,7 @@ node dist/cli.js doctor
 
 The examples below write `cartographer` for `node dist/cli.js`. Tests that
 need a game's ROM look for that project in a folder beside this one, and are
-skipped when it is not there. The documents use the same layout: `../keepers`
+skipped when it is not there. GitHub runs the others on every push. The documents use the same layout: `../keepers`
 means the `keepers` project at https://github.com/retroverse-studios.
 
 ## The tools
@@ -49,7 +49,7 @@ Each tool is a small command that reads or writes two plain JSON formats: a
 | `read` | Manual PDF or URL + `description.json` | Enriched `description.json` | Extracts controls, goals and variation tables through a Docling server (or local text/Markdown), and checks them against `probe` |
 | `play` | ROM + `description.json` + player | `trace.json` (+ optional PNG frames) | Runs the ROM headless with a player (`idle`, `random`, `sweep`, `script`, `explore`, or a recorded human run) and logs inputs, RAM, scanlines and sound |
 | `verify` | ROM + `trace.json` | Agreement report (JSON and text) | Plays the trace's inputs through Gopher2600 as well and says whether RAM and frame lengths match 6502.ts at every step |
-| `measure` | One or more `trace.json` files | Design report (JSON and text) | Computes responsiveness, flicker, contrast, time to first event, restart friction, policy spread, variation diffs and 262-line health |
+| `measure` | One or more `trace.json` files | Design report (JSON and text) | Computes which presses the game answered and how soon, flicker, contrast, time to first event, restart friction, policy spread, variation diffs and 262-line health |
 | `kernel` | ROM | Kernel report (JSON and text) | Logs TIA writes per scanline to classify kernel shape, playfield symmetry, sprite multiplexing, score trick and timing headroom |
 | `batch` | ROMs or folders | Offline HTML report + `summary.json` | Runs `probe`, `kernel`, `play` (with keyframe contact sheets) and `measure` across a batch of ROMs and clusters them by kernel family |
 
@@ -151,16 +151,31 @@ moves. The upside-down second run of the ten rooms has not been tried.
 
 ## Known problems
 
-From the review of 2026-12-15. Not fixed yet. (Fixed since: the explore
-player with a voice delay wrote a trace that was delayed twice.)
+From the reviews of 2026-12-15 and 2026-12-22. Not fixed yet.
 
-- `measure` counts any RAM change as a response to input, so its latency and
-  response-rate figures say nothing about responsiveness.
 - Gopher2600's listing follows code from the reset vector. On 3E and 3F
   cartridges only the fixed bank is listed, so the static counts are low. The
   listing can also decode some data as code.
 - `usesCollisions` is set by any read of a collision register address,
   including reads the CPU makes as a side effect.
+
+## What `measure` says about responsiveness
+
+`play` tries each press twice from the same moment: once as it was made, and
+once with that press left out. If the picture or the sound differs within 10
+frames, the game answered, and the first frame that differs is the latency (1
+is the same frame). `measure` reports the share of presses answered and the
+median latency.
+
+- A press with no answer is not always a fault. Fire in mid-air may rightly do
+  nothing, and a press toward a wall may show nothing.
+- It says how soon something changed, not whether the game feels good to play.
+  That needs people.
+- Traces from the recorder, and the route in `examples/`, hold only the inputs.
+  Play them back first (`play --script <trace> --out replay.json`), then
+  measure the new file.
+- Traces and reports made before 2026-12-22 counted any change in memory as an
+  answer, and marked a collision on every frame. Make them again.
 
 ## What it is for
 
@@ -199,7 +214,7 @@ come from the route in `examples/`:
 2. `docs/02-formats.md` for the two shared JSON formats (`description.json` and `trace.json`).
 3. `docs/decisions.md` for what is settled and what is open.
 4. `recorder/index.html` to play any ROM offline in a browser and export a
-   human `trace.json` for `measure`.
+   human `trace.json`, to play back with `play --script` and then measure.
 
 ## Rules
 

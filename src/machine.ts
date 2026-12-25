@@ -29,6 +29,12 @@ export const Instruction: any = unwrap(require('6502.ts/lib/machine/cpu/Instruct
 export const NTSC_SCANLINES = 262;
 export const CLOCKS_PER_LINE = 228;
 
+/**
+ * The 15 pairs of objects the TIA can catch touching. 6502.ts builds its mask
+ * with bitwise NOT, so the bits above these are set whether or not anything touched.
+ */
+const COLLISION_BITS = 0x7fff;
+
 const SOUND_REGISTERS: Record<number, string> = {
   0x15: 'AUDC0',
   0x16: 'AUDC1',
@@ -58,6 +64,7 @@ export interface FrameResult {
   width: number;
   height: number;
   pixels: Uint32Array;
+  /** Pairs of objects that touched during this step, even if the game never clears the TIA's latches. */
   collisionMask: number;
   audioActive: boolean;
   audioWrites: AudioWrite[];
@@ -134,7 +141,12 @@ function has3eBankswitchSignature(rom: Uint8Array): boolean {
 export function resolveCartridgeType(rom: Uint8Array, override?: string): string {
   if (override) {
     const key = override.trim().toLowerCase();
-    return CART_ALIASES[key] ?? override;
+    const known: string[] = Object.values(CartridgeInfoMod.CartridgeType);
+    const type = CART_ALIASES[key] ?? known.find((t) => t.toLowerCase() === key);
+    if (!type) {
+      throw new Error(`Unknown cartridge type "${override}". Use one of ${Object.keys(CART_ALIASES).map((k) => k.toUpperCase()).join(', ')}.`);
+    }
+    return type;
   }
   // 6502.ts's built-in detector misses 3E ROMs that lack `STA $3E; LDA #$00`,
   // and rejects >64K 3E images or misclassifies 64K 3E as F0.
@@ -345,6 +357,8 @@ export class AtariMachine {
   private frameAudioActive = false;
   private frameAudioWrites: AudioWrite[] = [];
   private frameCollisionMask = 0;
+  /** Collisions latched before this step began. Kept apart during a step so that new ones can be told from old. */
+  private heldCollisions = 0;
   private frameTiaWrites: TiaWriteEvent[] = [];
   private frameTraps: string[] = [];
 
@@ -480,9 +494,8 @@ export class AtariMachine {
       }
       if (reg === 0x2c) {
         // Capture collision latches right before CXCLR wipes them.
-        if (typeof this.tia._collisionMask === 'number') {
-          this.frameCollisionMask |= this.tia._collisionMask;
-        }
+        this.heldCollisions = 0;
+        this.frameCollisionMask |= this.tia._collisionMask & COLLISION_BITS;
       }
       const soundName = SOUND_REGISTERS[reg];
       if (soundName) {
@@ -498,6 +511,17 @@ export class AtariMachine {
         this.frameTiaWrites.push({ line: lineInFrame, hctr, reg, value: value & 0xff });
       }
       origWrite(address, value);
+    };
+
+    // The game must still see collisions latched before this step.
+    const plainRead = this.tia.read.bind(this.tia);
+    this.tia.read = (address: number) => {
+      if (this.heldCollisions === 0 || (address & 0x0f) > 7) return plainRead(address);
+      const fresh = this.tia._collisionMask;
+      this.tia._collisionMask = fresh | this.heldCollisions;
+      const value = plainRead(address);
+      this.tia._collisionMask = fresh;
+      return value;
     };
 
     if (this.recordHardwareAccess) {
@@ -573,6 +597,8 @@ export class AtariMachine {
     this.frameCollisionMask = 0;
     this.frameTiaWrites = [];
     this.frameTraps = [];
+    this.heldCollisions = this.tia._collisionMask;
+    this.tia._collisionMask = 0;
 
     const target = this.frameCount + 1;
     const maxLines = NTSC_SCANLINES * 4;
@@ -595,9 +621,9 @@ export class AtariMachine {
       }
     }
 
-    if (typeof this.tia._collisionMask === 'number') {
-      this.frameCollisionMask |= this.tia._collisionMask;
-    }
+    this.frameCollisionMask |= this.tia._collisionMask & COLLISION_BITS;
+    this.tia._collisionMask |= this.heldCollisions;
+    this.heldCollisions = 0;
 
     const pixels = this.lastBuffer
       ? clonePixels

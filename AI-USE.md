@@ -43,7 +43,8 @@ stand on published work by others, listed in `docs/01-spec.md`.
   line; the automated checks below do that job.
 - Automated tests run the toolkit against generated test ROMs and local
   homebrew ROMs to check disassembly, probing, kernel classification, replay
-  repeatability, save and load parity, and design metrics.
+  repeatability, save and load parity, and design metrics. GitHub runs the ones
+  that need no game or second emulator on every push.
 - The `verify` command plays the same inputs through a second emulator,
   Gopher2600, and compares memory at every step. On short test runs all
   fifteen cartridges matched; the README says what was and was not covered.
