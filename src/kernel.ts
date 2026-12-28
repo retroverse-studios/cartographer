@@ -53,7 +53,8 @@ export async function analyzeKernel(options: KernelOptions): Promise<KernelRepor
 
   const machine = await AtariMachine.create(rom, { seed: 1, cartridgeType, recordTiaWrites: false });
 
-  // Advance into active gameplay using description.start (or a standard fire+reset wakeup).
+  // Advance into play the way the description says; without one, tap fire. A
+  // trigger of 'none' means the game needs no start press, so none is made.
   const warmup = options.description?.start.warmupFrames ?? 60;
   const trigger = options.description?.start.trigger ?? 'fire';
   const press = options.description?.start.pressFrames ?? 6;
@@ -67,10 +68,6 @@ export async function analyzeKernel(options: KernelOptions): Promise<KernelRepor
       for (let f = 0; f < press; f++) machine.step(mask, false);
       for (let f = 0; f < settle; f++) machine.step(0, false);
     }
-  } else {
-    // Generic wake if no description was passed: tap fire.
-    for (let f = 0; f < 6; f++) machine.step(INPUT_BITS.fire, false);
-    for (let f = 0; f < settle; f++) machine.step(0, false);
   }
 
   // Now record per-scanline TIA writes during active frames (with light joystick motion so sprites show).

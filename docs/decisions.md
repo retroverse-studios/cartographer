@@ -155,7 +155,10 @@ back into the same objects. A load takes about 0.1 ms at any depth; a replay
 load took longer the further into the game it was. On 15 cartridges, 70 steps
 after each of six loads matched an unbroken run in RAM, pixels, scanlines and
 collisions. `save(true)` makes a fast save; the inputs are always kept as well,
-so a trace never depends on it.
+so a trace never depends on it. `save(true, true)` also keeps the half-drawn
+picture, so the first picture after a load is exact. `probe` has used it since
+2026-12-29: the same output on 16 cartridges in about a third of the processor
+time.
 
 **D. Sharing it.** Decide after running on real homebrew cartridges and seeing
 what findings hold up. Being Node/TypeScript, it could go on npm later.

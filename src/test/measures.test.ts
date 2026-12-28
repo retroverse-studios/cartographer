@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { after, describe, it } from 'node:test';
+import { after, describe, it, mock } from 'node:test';
+import { analyzeKernel } from '../kernel.js';
 import { AtariMachine } from '../machine.js';
 import { formatMeasureSummary, measureTrace, measureTraces } from '../measure.js';
 import { playRom } from '../play.js';
+import { probeRom } from '../probe.js';
 import { INPUT_BITS, type PlayTrace } from '../types.js';
 import { verifyTrace } from '../verify.js';
 import { buildSyntheticRom } from './synthetic.js';
@@ -100,6 +102,23 @@ describe('Measures', () => {
     assert.deepEqual(masks.slice(3), [0, 0, 0, 0, 0]);
     const bus = (m as unknown as { bus: { peek(address: number): number } }).bus;
     assert.equal(bus.peek(0x06) & 0x80, 0x80, 'the game can still read the old touch in CXBLPF');
+  });
+
+  it('presses the start trigger in kernel only when the description has one', async () => {
+    const description = await probeRom({ romPath });
+    const step = mock.method(AtariMachine.prototype, 'step');
+    const pressed = async (trigger: 'fire' | 'none'): Promise<number[]> => {
+      step.mock.resetCalls();
+      // One sampled frame, because the later ones move the joystick on purpose.
+      await analyzeKernel({ romPath, description: { ...description, start: { ...description.start, trigger } }, sampleFrames: 1 });
+      return [...new Set(step.mock.calls.map((c) => c.arguments[0] ?? 0))];
+    };
+    try {
+      assert.deepEqual(await pressed('none'), [0]);
+      assert.deepEqual(await pressed('fire'), [0, INPUT_BITS.fire]);
+    } finally {
+      step.mock.restore();
+    }
   });
 
   it('says "not run", not "disagree", when the second emulator gave nothing to compare', { skip: !fs.existsSync('/usr/bin/true') }, async () => {

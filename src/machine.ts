@@ -665,10 +665,12 @@ export class AtariMachine {
   /**
    * Saves the current machine state. With `fast`, the state itself is kept as
    * well as the inputs, so loading it back on the same board takes about a
-   * millisecond however far into the game it is. The picture is not kept: after
-   * a fast load, RAM is exact at once and pixels are exact from the next step.
+   * millisecond however far into the game it is. RAM is exact at once. The
+   * half-drawn picture is left out to save memory, so the first picture after
+   * the load can hold old lines and the second is exact. Set `keepPicture` when
+   * that first picture matters.
    */
-  save(fast = false): MachineSnapshot {
+  save(fast = false, keepPicture = false): MachineSnapshot {
     const snap: MachineSnapshot = {
       seed: this.seed,
       variation: { ...this.variation },
@@ -679,7 +681,7 @@ export class AtariMachine {
       const self = this as unknown as Record<string, unknown>;
       const wrapper: Record<string, unknown> = {};
       for (const k of WRAPPER_FIELDS) wrapper[k] = self[k];
-      snap.fast = { board: this.board, state: this.fastStore.save(), wrapper };
+      snap.fast = { board: this.board, state: this.fastStore.save(keepPicture), wrapper };
     }
     return snap;
   }

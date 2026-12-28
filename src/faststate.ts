@@ -36,13 +36,14 @@ export class FastStateStore {
   private lastObjects = new WeakMap<object, ObjectRecord>();
   private lastBytes = new WeakMap<object, BytesRecord>();
 
-  /** `skip` says which typed arrays to leave out (picture buffers, which the machine only writes). */
+  /** `isPicture` picks out the picture buffers, which are large and which the machine only writes. */
   constructor(
     private root: object,
-    private skip: (value: object) => boolean,
+    private isPicture: (value: object) => boolean,
   ) {}
 
-  save(): FastState {
+  /** Picture buffers are left out unless `keepPictures` is set. */
+  save(keepPictures = false): FastState {
     const objects: ObjectRecord[] = [];
     const bytes: BytesRecord[] = [];
     const seen = new Set<object>([this.root]);
@@ -56,7 +57,7 @@ export class FastStateStore {
 
     for (let q = 0; q < queue.length; q++) {
       const obj = queue[q];
-      if (this.skip(obj)) continue;
+      if (!keepPictures && this.isPicture(obj)) continue;
       if (ArrayBuffer.isView(obj)) {
         bytes.push(this.bytesRecord(obj as unknown as BytesRecord['target'] & object));
         continue;

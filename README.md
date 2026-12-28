@@ -10,7 +10,7 @@ and reports design measures.
 It is a tool, not a game, and the sister of Cartwright, which makes cartridges.
 Until 2026-11-30 it was called Atari Playtester.
 
-**Status, 2026-12-22:** v0.1 built (M0 through M5 done, 34 tests).
+**Status, 2026-12-29:** v0.1 built (M0 through M5 done, 35 tests).
 The CLI commands (`doctor`, `probe`, `read`, `play`, `verify`, `measure`, `kernel`,
 `batch`) and the offline browser human-play recorder (`recorder/index.html`)
 run. Reviews on 2026-12-15 and 2026-12-22 found wrong measures. Responsiveness
@@ -151,13 +151,17 @@ moves. The upside-down second run of the ten rooms has not been tried.
 
 ## Known problems
 
-From the reviews of 2026-12-15 and 2026-12-22. Not fixed yet.
+From the reviews of 2026-12-15 and 2026-12-22, and the 16-game report of
+2026-12-29. Not fixed yet.
 
 - Gopher2600's listing follows code from the reset vector. On 3E and 3F
   cartridges only the fixed bank is listed, so the static counts are low. The
   listing can also decode some data as code.
 - `usesCollisions` is set by any read of a collision register address,
   including reads the CPU makes as a side effect.
+- `probe` waits about a second for a game to begin. Long Haul builds its galaxy
+  on a nearly black screen for about six seconds, so `play` and `batch` measure
+  that wait and not the game.
 
 ## What `measure` says about responsiveness
 

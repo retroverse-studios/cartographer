@@ -207,8 +207,10 @@ describe('Cartographer core', () => {
 
       const m = await AtariMachine.create(data, { seed: 5 });
       const snaps = new Map<number, MachineSnapshot>();
+      const withPicture = new Map<number, MachineSnapshot>();
       for (let f = 0; f < 90; f++) {
         if (f % 30 === 10) snaps.set(f, m.save(true));
+        if (f % 30 === 10) withPicture.set(f, m.save(true, true));
         m.step(masks[f], false);
       }
       for (const from of [40, 10, 70, 40]) {
@@ -220,6 +222,16 @@ describe('Cartographer core', () => {
           else assert.equal(got.split(' ')[0], expected[from].split(' ')[0], `${name}: RAM right after loading ${from}`);
         }
         for (let i = 0; i < 9; i++) m.step(INPUT_BITS.fire, false); // wander off before the next load
+      }
+      // With the picture kept, the first frame after a load is exact too.
+      for (const from of [40, 10, 70, 40]) {
+        await m.load(withPicture.get(from)!);
+        for (let i = 0; i < 3; i++) {
+          const fr = m.step(masks[from + i], true);
+          const got = `${fnv1aHex(m.ram())} ${fr.scanlines} ${fr.collisionMask} ${fnv1aHex(new Uint8Array(fr.pixels.buffer))}`;
+          assert.equal(got, expected[from + i], `${name}: load with picture from ${from}, step ${i}`);
+        }
+        for (let i = 0; i < 9; i++) m.step(INPUT_BITS.left, false);
       }
 
       // On another machine the same snapshot still works, by replay.

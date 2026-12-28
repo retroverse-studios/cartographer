@@ -133,7 +133,8 @@ export async function probeRom(options: ProbeOptions): Promise<GameDescription> 
     }
     prevRam = curRam;
   }
-  const titleSnap = machine.save();
+  // Every picture after a load is compared, the first one too, so the saves keep it.
+  const titleSnap = machine.save(true, true);
 
   // ---- 1. Probe SELECT variations from title screen ----
   // Mask out any scanline that animates during idle title frames (e.g. a walking
@@ -255,7 +256,7 @@ export async function probeRom(options: ProbeOptions): Promise<GameDescription> 
       bestScore = score;
       bestTrigger = cand.name;
       bestEvidence = `${pDiff} pixels and ${rDiff} non-timer RAM bytes changed vs idle`;
-      playSnap = machine.save();
+      playSnap = machine.save(true, true);
     }
   }
 
@@ -285,7 +286,7 @@ export async function probeRom(options: ProbeOptions): Promise<GameDescription> 
       const extraWait = 55 - settleFrames;
       await machine.load(playSnap);
       for (let f = 0; f < extraWait; f++) machine.step(0, false);
-      const afterWaitSnap = machine.save();
+      const afterWaitSnap = machine.save(true, true);
 
       // First check if simply waiting brought us into active directional play.
       let waitRef!: FrameResult;
@@ -311,7 +312,7 @@ export async function probeRom(options: ProbeOptions): Promise<GameDescription> 
         nextF = machine.step(f < pressFrames ? INPUT_BITS[bestTrigger] : 0, f === stepWindow - 1);
       }
       const nextR = machine.ram();
-      const candidateSnap = machine.save();
+      const candidateSnap = machine.save(true, true);
 
       await machine.load(afterWaitSnap);
       let idle2F!: FrameResult;
