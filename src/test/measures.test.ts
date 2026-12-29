@@ -10,7 +10,7 @@ import { playRom } from '../play.js';
 import { probeRom } from '../probe.js';
 import { INPUT_BITS, type PlayTrace } from '../types.js';
 import { verifyTrace } from '../verify.js';
-import { buildSyntheticRom } from './synthetic.js';
+import { buildSlowStartRom, buildSyntheticRom } from './synthetic.js';
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cartographer-measures-'));
 const romPath = path.join(tmpDir, 'synthetic.bin');
@@ -119,6 +119,27 @@ describe('Measures', () => {
     } finally {
       step.mock.restore();
     }
+  });
+
+  it('waits for a game that is slow to begin before measuring it', async () => {
+    const slowPath = path.join(tmpDir, 'slow.bin');
+    fs.writeFileSync(slowPath, buildSlowStartRom(200));
+    const description = await probeRom({ romPath: slowPath });
+    assert.equal(description.start.trigger, 'fire');
+    // The 200 frames begin at the press; the usual press and settle cover the first 24.
+    assert.equal(description.start.waitFrames, 180);
+    assert.equal(description.controls.actions?.left?.latencyFrames, 1);
+
+    const played = await playRom({ romPath: slowPath, description, player: 'random', frames: 90, seed: 4 });
+    assert.equal(played.run.startedAtFrame, 60 + 6 + 18 + 180);
+    assert.ok(played.responses!.some((r) => r.latencyFrames !== null));
+
+    const { waitFrames: _, ...start } = description.start;
+    const tooSoon = await playRom({ romPath: slowPath, description: { ...description, start }, player: 'random', frames: 90, seed: 4 });
+    assert.ok(tooSoon.responses!.every((r) => r.latencyFrames === null));
+
+    fs.writeFileSync(slowPath, buildSlowStartRom(10));
+    assert.equal((await probeRom({ romPath: slowPath })).start.waitFrames, undefined, 'a quick start needs no wait');
   });
 
   it('says "not run", not "disagree", when the second emulator gave nothing to compare', { skip: !fs.existsSync('/usr/bin/true') }, async () => {

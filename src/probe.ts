@@ -15,6 +15,7 @@ import {
   resolveCartridgeType,
   sha256Hex,
   type FrameResult,
+  type MachineSnapshot,
 } from './machine.js';
 import {
   DESCRIPTION_SCHEMA,
@@ -40,6 +41,10 @@ export interface ProbeOptions {
   maxSelectProbes?: number;
   controlProbeFrames?: number;
 }
+
+/** A game that is slow to begin is given this long to answer the joystick, checked every so often. */
+const MAX_START_WAIT = 900;
+const START_WAIT_STEP = 30;
 
 function countDiffPixels(a: Uint32Array, b: Uint32Array): number {
   const n = Math.min(a.length, b.length);
@@ -329,6 +334,43 @@ export async function probeRom(options: ProbeOptions): Promise<GameDescription> 
       } else {
         break;
       }
+    }
+  }
+
+  // Some games build their world after the start press and ignore the joystick
+  // until it is done. Wait until a direction or fire changes the picture. The
+  // comparison is with no input from the same moment, so animation does not count.
+  let waitFrames = 0;
+  if (bestTrigger !== 'none') {
+    const answers = async (from: MachineSnapshot): Promise<boolean> => {
+      const pictureAfter = async (mask: number): Promise<Uint32Array> => {
+        await machine.load(from);
+        let fr!: FrameResult;
+        for (let f = 0; f < 12; f++) fr = machine.step(mask, f === 11);
+        return fr.pixels;
+      };
+      const idle = await pictureAfter(0);
+      for (const name of PLAYER0_INPUTS) {
+        if (countDiffPixels(await pictureAfter(INPUT_BITS[name]), idle) >= 4) return true;
+      }
+      return false;
+    };
+    let snap = playSnap;
+    let waited = 0;
+    let answered = await answers(snap);
+    while (!answered && waited < MAX_START_WAIT) {
+      await machine.load(snap);
+      for (let f = 0; f < START_WAIT_STEP; f++) machine.step(0, false);
+      waited += START_WAIT_STEP;
+      snap = machine.save(true, true);
+      answered = await answers(snap);
+    }
+    if (!answered) {
+      bestEvidence += `; nothing on the joystick changed the picture in the ${MAX_START_WAIT} frames after it`;
+    } else if (waited > 0) {
+      waitFrames = waited;
+      playSnap = snap;
+      bestEvidence += `; answered the joystick only after ${waited} more frames`;
     }
   }
 
@@ -732,6 +774,7 @@ export async function probeRom(options: ProbeOptions): Promise<GameDescription> 
       warmupFrames,
       pressFrames,
       settleFrames: finalSettleFrames,
+      ...(waitFrames > 0 ? { waitFrames } : {}),
       confirmed: bestTrigger !== 'none',
       evidence: bestEvidence,
     },

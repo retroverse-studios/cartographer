@@ -95,6 +95,9 @@ Stella or Cartwright) know how to start it, control it and read its state.
   `memory.candidates`. `read` adds `manual`, human names in `controls.actions`,
   `variations.modes`, and `manual.checks`. An author or Cartwright can supply
   exact `memory.symbols`, `memory.cell` and `memory.goal`.
+- **Slow starts:** `start.waitFrames` is an optional wait after the last start
+  press, for a game that builds its world before it answers the joystick.
+  `probe` sets it; `play` and `kernel` wait that long before they begin.
 - **Fallback when memory is undescribed:** if `memory.cell` is absent, `explore`
   uses a downsampled screen and RAM digest cell automatically.
 - **Settled moments only:** `memory.cell.when` is an optional list such as

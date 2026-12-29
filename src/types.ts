@@ -176,6 +176,8 @@ export interface GameDescription {
     warmupFrames: number;
     pressFrames: number;
     settleFrames: number;
+    /** Frames to wait after the last press, for a game that takes a while to begin. */
+    waitFrames?: number;
     confirmed: boolean;
     evidence?: string;
   };

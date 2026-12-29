@@ -201,6 +201,12 @@ function esc(s: string): string {
     .replace(/"/g, '&quot;');
 }
 
+/** The start press, how many times, and any wait after it. */
+function startText(d: GameDescription): string {
+  const { trigger, pressCount, waitFrames } = d.start;
+  return `${trigger}${pressCount ? ` x${pressCount}` : ''}${waitFrames ? ` +${(waitFrames / 60).toFixed(1)}s` : ''}`;
+}
+
 /** Median frames to answer a press, and the share of presses answered. */
 function latencyText(m: SingleMeasure): string {
   const r = m.responsiveness;
@@ -249,7 +255,7 @@ export function renderBatchHtml(summary: BatchSummary): string {
       const rm = e.randomMeasure;
       const im = e.idleMeasure;
       const sizeKb = Math.round(d.rom.size / 1024);
-      const startLabel = `${d.start.trigger}${d.start.pressCount ? ` x${d.start.pressCount}` : ''}`;
+      const startLabel = startText(d);
       const clean = rm.frameHealth.clean262;
       const scanText = clean
         ? '262 clean'
@@ -313,7 +319,7 @@ export function renderBatchHtml(summary: BatchSummary): string {
         ${oddNote}
         <div class="tag-row">${k.classification.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>
         <dl class="kv-grid">
-          <div><dt>Start / Select</dt><dd>${esc(d.start.trigger)}${d.start.pressCount ? ` x${d.start.pressCount}` : ''} / ${d.variations.selectCount} mode${d.variations.selectCount === 1 ? '' : 's'}</dd></div>
+          <div><dt>Start / Select</dt><dd>${esc(startText(d))} / ${d.variations.selectCount} mode${d.variations.selectCount === 1 ? '' : 's'}</dd></div>
           <div><dt>Controls</dt><dd>${esc(d.controls.activeInputs.join(', ') || 'none')}${switches.length ? ` (${switches.join(', ')})` : ''}</dd></div>
           <div><dt>Responsiveness</dt><dd>${esc(latencyText(rm))}</dd></div>
           <div><dt>Visuals</dt><dd>contrast ${rm.visual.meanLumaContrast.toFixed(3)}, lit ${Math.round(rm.visual.meanLitFraction * 100)}%, flicker ${(rm.visual.meanFlickerRatio * 100).toFixed(2)}%</dd></div>

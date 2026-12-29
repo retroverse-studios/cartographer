@@ -68,6 +68,8 @@ export async function analyzeKernel(options: KernelOptions): Promise<KernelRepor
       for (let f = 0; f < press; f++) machine.step(mask, false);
       for (let f = 0; f < settle; f++) machine.step(0, false);
     }
+    const wait = options.description?.start.waitFrames ?? 0;
+    for (let f = 0; f < wait; f++) machine.step(0, false);
   }
 
   // Now record per-scanline TIA writes during active frames (with light joystick motion so sprites show).

@@ -129,6 +129,7 @@ function buildStartupInputs(description: GameDescription | undefined, variation:
       events.push({ frame: cursor, mask: 0 });
       cursor += settle;
     }
+    cursor += description?.start.waitFrames ?? 0;
   }
 
   return { events, startedAtFrame: cursor };
