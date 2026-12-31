@@ -103,6 +103,11 @@ Stella or Cartwright) know how to start it, control it and read its state.
 - **Settled moments only:** `memory.cell.when` is an optional list such as
   `["CharVYHi=0", "0x87=0"]`. `explore` keeps a moment as a restart point only
   when all of them hold.
+- **Signs of progress:** `memory.cell.prefer` is an optional list such as
+  `["HomeNow&0x80", "HomeNow&0x40"]`, where `&` means "any of these bits set".
+  `explore` first picks how many of the signs to start from, each number as
+  likely as any other, and then the least tried moment that shows that many.
+  `when` takes the same two kinds of condition.
 
 ## 2. Play trace (`trace.json`)
 

@@ -21,7 +21,7 @@ Usage:
   cartographer doctor  [--gopher2600 <path>] [--stella <path>]
   cartographer probe   <rom.bin> [--sym <file.sym>] [--cart-type <3E|F4|F6|F8|...>] [--gopher2600 <path>] [--stella <path>] [--out <description.json>]
   cartographer read    <manual.md|manual.pdf|extract.json|docling.json|url> [--desc <description.json>] [--docling-url <url>] [--force-ocr] [--no-cache] [--llm] [--llm-url <url>] [--llm-model <model>] [--check] [--out <description.json>] [--emit-hey-stella <profile.toml>]
-  cartographer play    <rom.bin> [--desc <description.json>] [--cart-type <type>] [--player idle|random|sweep|script|explore] [--frames 600] [--seed 1] [--select 0] [--diff-left A|B] [--diff-right A|B] [--bw] [--voice-delay 0] [--iterations 40] [--rollout 45] [--cell-fields "Level,CharX/8,CharY/8"] [--cell-when "CharVYHi=0"] [--goal "Level:increment"] [--goal-count 1] [--script <trace.json>] [--ram-every 30] [--keyframes-dir <dir>] [--out <trace.json>]
+  cartographer play    <rom.bin> [--desc <description.json>] [--cart-type <type>] [--player idle|random|sweep|script|explore] [--frames 600] [--seed 1] [--select 0] [--diff-left A|B] [--diff-right A|B] [--bw] [--voice-delay 0] [--iterations 40] [--rollout 45] [--cell-fields "Level,CharX/8,CharY/8"] [--cell-when "CharVYHi=0"] [--cell-prefer "HomeNow&0x80"] [--goal "Level:increment"] [--goal-count 1] [--script <trace.json>] [--ram-every 30] [--keyframes-dir <dir>] [--out <trace.json>]
   cartographer measure <trace1.json> [trace2.json ...] [--out <report.json>]
   cartographer verify  <rom.bin> --trace <trace.json> [--desc <description.json>] [--frames <max>] [--cart-type <type>] [--gopher2600 <path>] [--out <verify.json>]
   cartographer kernel  <rom.bin> [--desc <description.json>] [--cart-type <type>] [--frames 30] [--out <kernel.json>]
@@ -176,6 +176,11 @@ async function main(): Promise<void> {
     if (cellWhenFlag) {
       if (!desc?.memory.cell) throw new Error('--cell-when needs --desc and --cell-fields');
       desc.memory.cell.when = cellWhenFlag.split(',').map((t) => t.trim()).filter(Boolean);
+    }
+    const cellPreferFlag = strFlag('cell-prefer');
+    if (cellPreferFlag) {
+      if (!desc?.memory.cell) throw new Error('--cell-prefer needs --desc and --cell-fields');
+      desc.memory.cell.prefer = cellPreferFlag.split(',').map((t) => t.trim()).filter(Boolean);
     }
     if (desc && goalFlag) desc.memory.goal = parseGoal(goalFlag);
     if (desc) warnIfOtherRom('description', desc.rom, romPath);

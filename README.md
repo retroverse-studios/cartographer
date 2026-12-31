@@ -10,14 +10,14 @@ and reports design measures.
 It is a tool, not a game, and the sister of Cartwright, which makes cartridges.
 Until 2026-11-30 it was called Atari Playtester.
 
-**Status, 2026-12-29:** v0.1 built (M0 through M5 done, 36 tests).
+**Status, 2027-01-01:** v0.1 built (M0 through M5 done, 38 tests).
 The CLI commands (`doctor`, `probe`, `read`, `play`, `verify`, `measure`, `kernel`,
 `batch`) and the offline browser human-play recorder (`recorder/index.html`)
 run. Reviews on 2026-12-15 and 2026-12-22 found wrong measures. Responsiveness
 and collisions are fixed since; see "Known problems" below for the rest. Tested across 16 RetroVerse cartridges (4K to 256K 3E), live Docling
 async PDF/HTML conversion, and Go-Explore solving all ten rooms of Stella Was
-Alone in one run (and Room 1 with a 30-frame voice delay). Next up: the same
-for Stella Was Together, and human play calibration.
+Alone in one run (and Room 1 with a 30-frame voice delay) and the first three
+floors of Stella Was Together. What to do next is in `docs/handover.md`.
 
 ## Install
 
@@ -149,6 +149,39 @@ These are routes, not best routes. Each room stops at the first one found, and
 it used 5 to 16 jumps in the two-shape rooms where the solver plans 2 to 7
 moves. The upside-down second run of the ten rooms has not been tried.
 
+### Three characters: Stella Was Together
+
+A floor ends when Stella, Alex and Marcus each stand on their own home ledge, and
+on the first three floors someone has to be a step for Alex. A plain search
+spreads itself over every mix of places the three can stand, and did not finish
+floor 1 in 1,500 tries with any of three seeds. The game lights a lamp for each
+character at home, so `--cell-prefer` points the search at those:
+
+```
+cartographer play <rom> --desc game.json --player explore --seed 3 \
+  --cell-fields "State,Active,CharX/16,0x81/16,0x82/16,CharY,0x84,0x85" \
+  --cell-when "OnGround=1,0x90=1,0x91=1" \
+  --cell-prefer "HomeNow&0x80,HomeNow&0x40,HomeNow&0x20" \
+  --goal "FloorSeq:increment" --goal-count 3 --iterations 2500 --rollout 100 \
+  --out route.json
+```
+
+- `--cell-prefer` lists signs of progress. Moments that show more of them are
+  tried more often, and the others still get a share.
+
+On 2027-01-01 this finished the first three of the eleven floors in one run from
+the title screen, in 355, 1,222 and 304 tries. The route is
+`examples/stella-was-together.route.json`. Gopher2600 had the same RAM at all
+4,506 steps compared. `compare/stella_was_together.py` checks the run against the
+Python checker that comes with the game, and the two agree on who is home, where
+each character can stand, and that Alex cannot get home without a friend. Memory
+is read while this game is moving its characters, so a difference that lasts a
+single frame is listed and not counted; this run had twelve.
+
+The other eight floors are not done. They need the joystick pushed up to use a
+door or a rift, and the comparison does not yet cover floors 7 to 11, which have
+two worlds.
+
 ## Known problems
 
 From the reviews of 2026-12-15 and 2026-12-22, and the 16-game report of
@@ -215,10 +248,11 @@ come from the route in `examples/`:
 
 ## Read these
 
-1. `docs/01-spec.md` for what the toolkit does and the build order.
-2. `docs/02-formats.md` for the two shared JSON formats (`description.json` and `trace.json`).
-3. `docs/decisions.md` for what is settled and what is open.
-4. `recorder/index.html` to play any ROM offline in a browser and export a
+1. `docs/handover.md` for where things are and what to do next.
+2. `docs/01-spec.md` for what the toolkit does and the build order.
+3. `docs/02-formats.md` for the two shared JSON formats (`description.json` and `trace.json`).
+4. `docs/decisions.md` for what is settled and what is open.
+5. `recorder/index.html` to play any ROM offline in a browser and export a
    human `trace.json`, to play back with `play --script` and then measure.
 
 ## Rules

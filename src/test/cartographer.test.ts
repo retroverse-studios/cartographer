@@ -557,7 +557,7 @@ describe('Homebrew ROM integration (local workspace)', () => {
     const desc = await probeRom({ romPath: ARCADE_ROM, symPath: fs.existsSync(ARCADE_SYM) ? ARCADE_SYM : undefined });
     assert.equal(desc.start.trigger, 'fire');
     assert.equal(desc.variations.selectCount, 3, 'Arcade has 3 levels via SELECT');
-    assert.equal(desc.memory.ramSize, 256, 'Arcade uses Superchip (256 bytes RAM)');
+    assert.equal(desc.rom.cartridgeType, 'bankswitch_3E', 'Arcade has been a 3E cartridge since 2026-12-30');
     assert.ok(desc.controls.activeInputs.includes('right'));
 
     const kernel = await analyzeKernel({ romPath: ARCADE_ROM, description: desc, sampleFrames: 12 });

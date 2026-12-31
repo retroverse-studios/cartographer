@@ -127,6 +127,11 @@ export interface CellConfig {
    * everyone is standing, so no restart point hangs in mid-air.
    */
   when?: string[];
+  /**
+   * Signs of progress, each written as "Name=value" or "Name&0x80" (any of
+   * those bits set). `explore` tries moments that show more of them more often.
+   */
+  prefer?: string[];
 }
 
 export interface GoalConfig {

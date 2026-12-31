@@ -57,7 +57,7 @@ export interface PlayOptions {
   keyframesDir?: string;
 }
 
-function mulberry32(seed: number): () => number {
+export function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -182,16 +182,20 @@ function resolveCellSpecs(description?: GameDescription): Array<{ addr: number; 
   return specs.length > 0 ? specs : null;
 }
 
-function resolveCellWhen(description?: GameDescription): Array<{ addr: number; value: number }> {
-  return (description?.memory.cell?.when ?? []).map((raw) => {
-    const [name, valueText] = raw.split('=').map((t) => t.trim());
+type RamTest = (ram: Uint8Array) => boolean;
+
+/** Reads conditions written "Name=value" or "Name&mask", where Name may be an address. */
+function resolveConditions(description: GameDescription | undefined, list: string[] | undefined): RamTest[] {
+  return (list ?? []).map((raw) => {
+    const m = /^([^=&]+)([=&])([^=&]+)$/.exec(raw);
+    const name = m?.[1].trim() ?? '';
+    const value = m?.[3].trim() ? Number(m[3]) : NaN;
     const symHex = description?.memory.symbols[name];
     const addr = symHex ? parseHexAddr(symHex) : /^0x|^\$/i.test(name) ? parseHexAddr(name) : NaN;
-    const value = Number(valueText);
-    if (Number.isNaN(addr) || valueText === undefined || Number.isNaN(value)) {
-      throw new Error(`Cell condition "${raw}" should be Name=value or 0x86=0, with a known symbol or an address`);
+    if (!m || Number.isNaN(addr) || Number.isNaN(value)) {
+      throw new Error(`Cell condition "${raw}" should be Name=value, 0x86=0 or Name&0x80, with a known symbol or an address`);
     }
-    return { addr, value };
+    return m[2] === '=' ? (ram) => readRamByAddr(ram, addr) === value : (ram) => (readRamByAddr(ram, addr) & value) !== 0;
   });
 }
 
@@ -216,6 +220,34 @@ interface ArchiveCell {
   depth: number;
   edges: Set<string>;
   isGoal: boolean;
+  /** How many of the preferred signs this moment shows. */
+  progress: number;
+}
+
+/**
+ * Picks the moment to try next: the least visited, with ties broken at random.
+ * When signs of progress are given, it first picks how many signs to start from,
+ * each number as likely as any other. A few good moments then get as many tries
+ * as many poor ones, and the poor ones still get some, for when the way forward
+ * is a step back.
+ */
+export function chooseCell<T extends { visits: number; progress: number }>(cells: T[], bySigns: boolean, rng: () => number): T | null {
+  let from = cells;
+  if (bySigns) {
+    const levels = [...new Set(cells.map((c) => c.progress))].sort((a, b) => a - b);
+    const level = levels[Math.floor(rng() * levels.length)];
+    from = cells.filter((c) => c.progress === level);
+  }
+  let chosen: T | null = null;
+  let bestScore = Infinity;
+  for (const c of from) {
+    const score = c.visits + rng() * 0.5;
+    if (score < bestScore) {
+      bestScore = score;
+      chosen = c;
+    }
+  }
+  return chosen;
 }
 
 async function runGoExplore(
@@ -231,7 +263,9 @@ async function runGoExplore(
   const delay = options.voiceDelayFrames ?? 0;
 
   const cellSpecs = resolveCellSpecs(options.description);
-  const cellWhen = resolveCellWhen(options.description);
+  const cellWhen = resolveConditions(options.description, options.description?.memory.cell?.when);
+  const signs = resolveConditions(options.description, options.description?.memory.cell?.prefer);
+  const progressOf = (ram: Uint8Array): number => signs.filter((sign) => sign(ram)).length;
   const goalSpec = resolveGoalAddr(options.description);
 
   // Also grab candidate position offsets from probe if no explicit cell fields exist.
@@ -279,6 +313,7 @@ async function runGoExplore(
     depth: 0,
     edges: new Set(),
     isGoal: checkGoal(machine.ram()),
+    progress: progressOf(machine.ram()),
   });
 
   let goalCell: ArchiveCell | null = archive.get(rootKey)!.isGoal ? archive.get(rootKey)! : null;
@@ -290,16 +325,7 @@ async function runGoExplore(
   for (let iter = 0; iter < iterations; iter++) {
     if (stopAtGoal && goalCell) break;
     iterationsUsed++;
-    // Select least-visited cell (with slight random tie-breaking).
-    let chosen: ArchiveCell | null = null;
-    let bestScore = Infinity;
-    for (const c of archive.values()) {
-      const score = c.visits + rng() * 0.5;
-      if (score < bestScore) {
-        bestScore = score;
-        chosen = c;
-      }
-    }
+    const chosen = chooseCell([...archive.values()], signs.length > 0, rng);
     if (!chosen) break;
     chosen.visits++;
 
@@ -328,7 +354,7 @@ async function runGoExplore(
       const ram = machine.ram();
       const reachedGoal = checkGoal(ram);
 
-      const keepable = cellWhen.every((w) => readRamByAddr(ram, w.addr) === w.value);
+      const keepable = cellWhen.every((test) => test(ram));
       if ((needCellCheck && keepable) || reachedGoal) {
         const key = makeCellKey(ram, fr);
 
@@ -344,6 +370,7 @@ async function runGoExplore(
               depth: chosen.depth + 1,
               edges: new Set(),
               isGoal: reachedGoal,
+              progress: progressOf(ram),
             };
             archive.set(key, entry);
             if (entry.depth > deepestCell.depth) deepestCell = entry;
@@ -365,6 +392,7 @@ async function runGoExplore(
               depth: chosen.depth + 1,
               edges: new Set(),
               isGoal: true,
+              progress: progressOf(ram),
             };
           }
           break;

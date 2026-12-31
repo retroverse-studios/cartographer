@@ -41,7 +41,7 @@ export const COMMANDS: Record<string, CommandSpec> = {
     flags: {
       ...COMMON, desc: 'text', 'cart-type': 'text', player: PLAYERS, frames: 'from1', seed: 'from0', select: 'from0',
       'diff-left': SIDES, 'diff-right': SIDES, bw: 'switch', 'voice-delay': 'from0', iterations: 'from1', rollout: 'from1',
-      'cell-fields': 'text', 'cell-when': 'text', goal: 'text', 'goal-count': 'from1', script: 'text', 'ram-every': 'from1',
+      'cell-fields': 'text', 'cell-when': 'text', 'cell-prefer': 'text', goal: 'text', 'goal-count': 'from1', script: 'text', 'ram-every': 'from1',
       'keyframes-dir': 'text', out: 'text',
     },
   },
